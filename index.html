@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>批量文件后缀名修改</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 22px;
+            margin-bottom: 20px;
+        }
+        .profile-section {
+            margin-bottom: 20px;
+        }
+        .profile-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        label {
+            display: block;
+            color: #555;
+            font-size: 14px;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+        .btn:active {
+            transform: scale(0.98);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+            flex: 1;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .result-section {
+            margin-top: 20px;
+        }
+        .result-box {
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .hint {
+            font-size: 12px;
+            color: #888;
+            margin-top: 4px;
+        }
+        .profile-select {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 批量文件后缀名修改</h1>
+        
+        <div class="profile-section">
+            <label>配置档案</label>
+            <div class="profile-row">
+                <select id="profileSelect" class="profile-select">
+                    <option value="默认">默认</option>
+                </select>
+                <button class="btn btn-secondary" onclick="newProfile()">新建</button>
+                <button class="btn btn-secondary" onclick="deleteProfile()">删除</button>
+            </div>
+        </div>
+        
+        <div class="profile-section">
+            <label>选择文件夹</label>
+            <input type="text" id="folderPath" placeholder="点击选择文件夹" readonly onclick="selectFolder()">
+            <div class="hint">点击选择要处理文件的文件夹</div>
+        </div>
+        
+        <div class="profile-section">
+            <label>原后缀名</label>
+            <input type="text" id="oldExt" placeholder="如: txt">
+            <div class="hint">不需要输入点号</div>
+        </div>
+        
+        <div class="profile-section">
+            <label>新后缀名</label>
+            <input type="text" id="newExt" placeholder="如: md">
+            <div class="hint">不需要输入点号</div>
+        </div>
+        
+        <button class="btn btn-primary" onclick="renameFiles()">开始重命名</button>
+        
+        <div class="btn-group">
+            <button class="btn btn-secondary" onclick="saveProfile()">保存配置</button>
+        </div>
+        
+        <div class="result-section">
+            <label>操作结果</label>
+            <div class="result-box" id="resultBox">选择文件夹后点击"开始重命名"</div>
+        </div>
+    </div>
+
+    <script>
+        let profiles = JSON.parse(localStorage.getItem('renameProfiles')) || {
+            '默认': { folder: '', oldExt: '', newExt: '' }
+        };
+        let currentProfile = localStorage.getItem('currentProfile') || '默认';
+        let selectedFiles = [];
+
+        function saveProfiles() {
+            localStorage.setItem('renameProfiles', JSON.stringify(profiles));
+            localStorage.setItem('currentProfile', currentProfile);
+        }
+
+        function updateProfileSelect() {
+            const select = document.getElementById('profileSelect');
+            select.innerHTML = '';
+            Object.keys(profiles).forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                if (name === currentProfile) option.selected = true;
+                select.appendChild(option);
+            });
+        }
+
+        function loadCurrentProfile() {
+            const profile = profiles[currentProfile];
+            document.getElementById('folderPath').value = profile.folder || '';
+            document.getElementById('oldExt').value = profile.oldExt || '';
+            document.getElementById('newExt').value = profile.newExt || '';
+        }
+
+        document.getElementById('profileSelect').addEventListener('change', function() {
+            currentProfile = this.value;
+            loadCurrentProfile();
+            saveProfiles();
+        });
+
+        async function selectFolder() {
+            try {
+                const dirHandle = await window.showDirectoryPicker();
+                document.getElementById('folderPath').value = dirHandle.name;
+                document.getElementById('folderPath').dataset.handle = dirHandle.name;
+                
+                selectedFiles = [];
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file') {
+                        selectedFiles.push({ name: entry.name, handle: entry });
+                    }
+                }
+                document.getElementById('resultBox').textContent = `已选择文件夹: ${dirHandle.name}\n共 ${selectedFiles.length} 个文件`;
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    document.getElementById('resultBox').textContent = '选择文件夹失败: ' + err.message;
+                }
+            }
+        }
+
+        async function renameFiles() {
+            const folderPath = document.getElementById('folderPath').value;
+            const oldExt = document.getElementById('oldExt').value.trim().toLowerCase();
+            const newExt = document.getElementById('newExt').value.trim().toLowerCase();
+            
+            if (!folderPath) {
+                alert('请先选择文件夹');
+                return;
+            }
+            if (!oldExt || !newExt) {
+                alert('请输入原后缀名和新后缀名');
+                return;
+            }
+            
+            if (!document.getElementById('folderPath').dataset.handle) {
+                alert('请重新选择文件夹（需要授权）');
+                return;
+            }
+            
+            const dirName = document.getElementById('folderPath').dataset.handle;
+            
+            let result = `正在处理文件夹: ${dirName}\n`;
+            result += `将 .${oldExt} 文件重命名为 .${newExt}\n`;
+            result += '─'.repeat(30) + '\n';
+            
+            let renamedCount = 0;
+            let skippedCount = 0;
+            let errorCount = 0;
+            
+            try {
+                const dirHandle = await window.showDirectoryPicker();
+                
+                for (const entry of selectedFiles) {
+                    const name = entry.name;
+                    const idx = name.lastIndexOf('.');
+                    if (idx === -1) {
+                        skippedCount++;
+                        continue;
+                    }
+                    
+                    const ext = name.substring(idx + 1).toLowerCase();
+                    const baseName = name.substring(0, idx);
+                    
+                    if (ext === oldExt) {
+                        const newName = `${baseName}.${newExt}`;
+                        try {
+                            const file = await entry.handle.getFile();
+                            const newHandle = await dirHandle.getFileHandle(newName, { create: true });
+                            const writable = await newHandle.createWritable();
+                            await writable.write(await file.arrayBuffer());
+                            await writable.close();
+                            
+                            await dirHandle.removeEntry(name);
+                            
+                            result += `✓ 重命名: ${name} → ${newName}\n`;
+                            renamedCount++;
+                        } catch (e) {
+                            result += `✗ 错误: ${name} - ${e.message}\n`;
+                            errorCount++;
+                        }
+                    } else {
+                        skippedCount++;
+                    }
+                }
+            } catch (err) {
+                result += '操作失败: ' + err.message + '\n';
+            }
+            
+            result += '─'.repeat(30) + '\n';
+            result += `完成! 共重命名 ${renamedCount} 个文件\n`;
+            result += `跳过 ${skippedCount} 个文件\n`;
+            if (errorCount > 0) result += `错误 ${errorCount} 个\n`;
+            
+            document.getElementById('resultBox').textContent = result;
+            saveProfile();
+        }
+
+        function saveProfile() {
+            profiles[currentProfile] = {
+                folder: document.getElementById('folderPath').value,
+                oldExt: document.getElementById('oldExt').value,
+                newExt: document.getElementById('newExt').value
+            };
+            saveProfiles();
+            alert('配置已保存!');
+        }
+
+        function newProfile() {
+            const name = prompt('请输入新档案名称:');
+            if (name && !profiles[name]) {
+                profiles[name] = { folder: '', oldExt: '', newExt: '' };
+                currentProfile = name;
+                updateProfileSelect();
+                loadCurrentProfile();
+                saveProfiles();
+            } else if (profiles[name]) {
+                alert('档案名称已存在');
+            }
+        }
+
+        function deleteProfile() {
+            if (Object.keys(profiles).length <= 1) {
+                alert('必须保留至少一个档案');
+                return;
+            }
+            if (confirm(`确定要删除档案 "${currentProfile}" 吗?`)) {
+                delete profiles[currentProfile];
+                currentProfile = Object.keys(profiles)[0];
+                updateProfileSelect();
+                loadCurrentProfile();
+                saveProfiles();
+            }
+        }
+
+        updateProfileSelect();
+        loadCurrentProfile();
+    </script>
+</body>
+</html>
